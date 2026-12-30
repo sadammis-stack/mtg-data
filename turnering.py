@@ -142,6 +142,14 @@ def beskriv(e):
     return f"{e['spiller']}, {e['turnering']} ({e['dato']}, {e['plads']}/{e['spillere']})"
 
 
+def gammel_kopi(lister, kort, e):
+    """Samme turneringsresultat, som allerede er hentet fra mtgtop8 (samme deltagerantal, højst 3 korts forskel)."""
+    for x in lister:
+        if x["kilde"] == "mtgtop8" and x["placering"].endswith(f"/{e['spillere']}") \
+                and sum(min(n, x["kort"].get(k, 0)) for k, n in kort.items()) >= 96:
+            return x
+
+
 def opdater(mappe):
     db, budget, i_dag = laes(mappe), MAX_LISTER, date.today().isoformat()
     for navn, cfg in DECKS.items():
@@ -182,8 +190,8 @@ def opdater(mappe):
                 continue
             d["typer"].update({vis[noegle(k)]: t for k, t in typer.items() if noegle(k) in vis and vis[noegle(k)] not in d["typer"]})
             aftryk = frozenset((noegle(k), n) for k, n in kort.items())
-            if aftryk in kendt:
-                x = kendt[aftryk]
+            x = kendt.get(aftryk) or gammel_kopi(d["lister"], kort, e)
+            if x:
                 d["set"][e["link"]] = x["kolonne"]
                 if e["turnering"] not in x.get("note", "") + "|" + x.get("turnering", ""):
                     x["note"] = " · ".join(filter(None, [x.get("note", ""), f"Samme liste: {beskriv(e)}"]))
