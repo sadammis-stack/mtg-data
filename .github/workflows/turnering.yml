@@ -1,0 +1,44 @@
+name: Turneringsdata
+
+on:
+  schedule:
+    - cron: "17 5 * * 2"   # hver tirsdag kl. 06:17 / 07:17 dansk tid, når weekendens turneringer er på plads
+  workflow_dispatch:        # "Run workflow"-knap under Actions
+
+permissions:
+  contents: write   # push til turnering-branchen
+  actions: write    # holde det planlagte job aktivt
+
+concurrency:
+  group: turneringsdata
+  cancel-in-progress: false
+
+jobs:
+  opdater:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          ref: turnering
+          path: turnering-data
+
+      - name: Hent nye lister fra edhtop16
+        run: python3 turnering.py opdater turnering-data
+
+      - name: Publicér til turnering-branchen
+        working-directory: turnering-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Intet nyt."; exit 0; }
+          git commit -q -m "Turneringsdata $(date -u +%Y-%m-%d)"
+          git push -q origin HEAD:turnering
+
+      - name: Hold det planlagte job aktivt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/turnering.yml/enable" || true

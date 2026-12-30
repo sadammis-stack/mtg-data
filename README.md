@@ -41,3 +41,22 @@ Kræver kun Python 3 — virker også lokalt på Windows: `py mtgdata.py card -s
 - Kører dagligt kl. ~05:37 UTC; kan startes manuelt under **Actions → Scryfall mirror → Run workflow**.
 - Fejler bygget (fx Scryfall nede), bliver gårsdagens data liggende — der publiceres kun, hvis sanity-tjekket består.
 - `data`-branchen er altid én commit, så repoet vokser ikke.
+
+## Turneringslister (branch `turnering`)
+
+`turnering.py` henter hver tirsdag nye cEDH-turneringslister for Vivi Ornitier og Chatterfang fra de
+offentlige sider på [edhtop16.com](https://edhtop16.com) (**Actions → Turneringsdata**; kan startes manuelt).
+
+| Fil | Indhold |
+|---|---|
+| `vivi_turneringsdecks.csv`, `chatterfang_turneringsdecks.csv` | `Kort;Type;Antal decks;D1_…;D2_…` — antal af kortet i hver liste |
+| `vivi_kilder.csv`, `chatterfang_kilder.csv` | Spiller, turnering, dato, placering og link for hver kolonne |
+| `lister.json` | Databasen, som CSV-filerne skrives ud fra |
+
+URL-mønster: `https://raw.githubusercontent.com/<ejer>/mtg-data/turnering/<fil>`
+
+- Vivi: top 16 i turneringer med 30+ spillere. Chatterfang: top 16 i turneringer med 16+ spillere;
+  under 30 spillere kræves øverste halvdel. Bracket 1-3- og budgetturneringer tælles ikke med.
+- Kort for kort identiske lister tælles én gang; de øvrige resultater står i `Note`.
+- Lister uden præcis 99 kort + commander springes over. Er siden lavet om, stopper jobbet uden at ændre data.
+- Filter og commandere står i `DECKS` øverst i `turnering.py`.
