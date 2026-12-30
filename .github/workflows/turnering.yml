@@ -9,10 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: API-prøve
+      - name: Robots og sideformat
         run: |
-          q() { curl -sS -m 60 -w '\nHTTP %{http_code}\n' -H 'content-type: application/json' -H 'user-agent: mtg-data (github.com/sadammis-stack/mtg-data)' https://edhtop16.com/api/graphql -d "$1"; }
-          for t in Query Commander Entry Tournament Card CommanderEntriesFilter EntriesFilter; do
-            echo "== $t"
-            q "{\"query\":\"{ __type(name: \\\"$t\\\") { name fields { name args { name type { name kind ofType { name kind } } } type { name kind ofType { name kind ofType { name kind ofType { name } } } } } inputFields { name type { name kind ofType { name } } } } }\"}"
-          done
+          UA='mtg-data (github.com/sadammis-stack/mtg-data)'
+          for h in edhtop16.com mtgtop8.com; do echo "== robots $h"; curl -sS -m 30 -A "$UA" -w '\nHTTP %{http_code}\n' https://$h/robots.txt | head -60; done
+          echo "== llms"; curl -sS -m 30 -A "$UA" https://edhtop16.com/llms.txt | grep -n -i -A12 -E 'api|crawl|scrap|usage|terms|ai ' | head -120
+          mkdir out
+          curl -sS -m 60 -A "$UA" -w 'HTTP %{http_code} %{size_download}\n' -o out/vivi.html 'https://edhtop16.com/commander/Vivi%20Ornitier?sortBy=NEW&timePeriod=THREE_MONTHS&minEventSize=30&maxStanding=16'
+          sleep 5
+          curl -sS -m 60 -A "$UA" -w 'HTTP %{http_code} %{size_download}\n' -o out/deck.html 'https://edhtop16.com/tournament/battle-by-the-bay-30-cedh-green-bay-wi-usa/decklist/H0mIXJ58I5M2n5mLpHeHAn03Pkr1'
+      - uses: actions/upload-artifact@v4
+        with: { name: prove, path: out }
