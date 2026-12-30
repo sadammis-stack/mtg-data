@@ -1,0 +1,18 @@
+name: Turneringsdata
+
+on:
+  push:
+    branches: [claude/turneringsdata]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: API-prøve
+        run: |
+          q() { curl -sS -m 60 -w '\nHTTP %{http_code}\n' -H 'content-type: application/json' -H 'user-agent: mtg-data (github.com/sadammis-stack/mtg-data)' https://edhtop16.com/api/graphql -d "$1"; }
+          for t in Query Commander Entry Tournament Card CommanderEntriesFilter EntriesFilter; do
+            echo "== $t"
+            q "{\"query\":\"{ __type(name: \\\"$t\\\") { name fields { name args { name type { name kind ofType { name kind } } } type { name kind ofType { name kind ofType { name kind ofType { name } } } } } inputFields { name type { name kind ofType { name } } } } }\"}"
+          done
