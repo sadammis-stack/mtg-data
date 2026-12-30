@@ -11,6 +11,7 @@ MAPPE/lister.json er databasen. Ud fra den skrives pr. commander:
 
 Læser kun de offentlige sider, én ad gangen med pause imellem. Commanderen selv står ikke i
 tabellen, så hver kolonne summer til 99. Kort med to sider står under forsidens navn.
+Bracket 1-3- og budgetturneringer tælles ikke med, og under 30 spillere kræves øverste halvdel.
 """
 import csv
 import json
@@ -33,6 +34,8 @@ DECKS = {
     "vivi": dict(commander="Vivi Ornitier", spillere=30, top=16, periode="THREE_MONTHS", fra="2026-10-01"),
     "chatterfang": dict(commander="Chatterfang, Squirrel General", spillere=16, top=16, periode="SIX_MONTHS", fra="2026-07-01"),
 }
+# Turneringer, der ikke er cEDH / højeste niveau
+IKKE_CEDH = re.compile(r"\bB\s?[1-3]\b|\bbracket\s*[1-3]\b|\bbudget\b|\bpauper\b", re.I)
 # Ekstra udsnit, når der er flere resultater, end der er plads til på én oversigtsside
 EKSTRA = [dict(top=4), dict(spillere=60), dict(spillere=100), dict(sort="TOP"), dict(top=4, sort="TOP")]
 
@@ -83,8 +86,8 @@ def oversigt(cfg, **aendring):
         if not n.get("decklistUrl") or not t.get("tournamentDate"):
             continue
         ud[n["decklistUrl"]] = dict(
-            link=n["decklistUrl"], spiller=(n.get("player") or {}).get("name") or "Ukendt",
-            turnering=t["name"].strip(), dato=t["tournamentDate"][:10], plads=n["standing"], spillere=t["size"])
+            link=n["decklistUrl"], spiller=ren((n.get("player") or {}).get("name") or "Ukendt"),
+            turnering=ren(t["name"]), dato=t["tournamentDate"][:10], plads=n["standing"], spillere=t["size"])
     flere = re.search(r'"hasNextPage":(true|false)', html)
     return ud, bool(flere and flere[1] == "true")
 
@@ -107,6 +110,10 @@ def deckliste(link):
 
 
 # ---------------------------------------------------------------- navne
+
+def ren(s):
+    return " ".join(s.split())
+
 
 def forside(navn):
     return re.split(r"\s+//?\s+", navn.strip())[0]
@@ -136,6 +143,11 @@ def gem(mappe, db):
         rest = json.dumps({k: v for k, v in d.items() if k != "lister"}, ensure_ascii=False, separators=(",", ":"))
         linjer.append(f"{json.dumps(navn)}:{rest[:-1]}{',' if len(rest) > 2 else ''}\"lister\":[\n{lister}\n]}}")
     Path(mappe, "lister.json").write_text("{" + ",\n".join(linjer) + "}\n", encoding="utf-8")
+
+
+def taeller_med(e):
+    """Top 16 siger intet i en turnering med 16 spillere: under 30 spillere kræves øverste halvdel."""
+    return not IKKE_CEDH.search(e["turnering"]) and (e["spillere"] >= 30 or e["plads"] * 2 <= e["spillere"])
 
 
 def beskriv(e):
@@ -168,7 +180,7 @@ def opdater(mappe):
                 if ae.get("spillere", 999) > cfg["spillere"]:
                     fund.update(oversigt(cfg, **ae)[0])
             print(f"{navn}: oversigten er fuld (ældste {aeldst}); ekstra udsnit hentet")
-        nye = sorted((e for l, e in fund.items() if e["dato"] >= cfg["fra"] and l not in d["set"]), key=lambda e: (e["dato"], -e["plads"]))
+        nye = sorted((e for l, e in fund.items() if e["dato"] >= cfg["fra"] and l not in d["set"] and taeller_med(e)), key=lambda e: (e["dato"], -e["plads"]))
         print(f"{navn}: {len(fund)} resultater på oversigten, {len(nye)} ikke set før", flush=True)
         kendt = {frozenset((noegle(k), n) for k, n in x["kort"].items()): x for x in d["lister"]}
         vis = {noegle(k): k for x in d["lister"] for k in x["kort"]}

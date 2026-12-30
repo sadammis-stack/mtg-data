@@ -30,6 +30,17 @@ jobs:
       - name: Hent nye lister fra edhtop16
         run: python3 turnering.py opdater turnering-data
 
+      - name: Midlertidig optælling
+        run: |
+          python3 - <<'P'
+          import re,turnering as t
+          for navn,cfg in t.DECKS.items():
+              h=t.hent(f"{t.SITE}/commander/{t.urllib.parse.quote(cfg['commander'])}?sortBy=NEW&timePeriod={cfg['periode']}&minEventSize={cfg['spillere']}&maxStanding=16")
+              for m in re.finditer(r'"(stats|filteredStats|pageInfo|[a-zA-Z]*[cC]ount)":(\{[^{}]*\}|\d+)',h):
+                  if m[1]!='count': print(navn,m[0][:300])
+              print(navn,re.findall(r'>([\d.,]+)(?:<!-- -->)?\s*(?:<!-- -->)?\s*Entries',h)[:5], h.count('"hasNextPage"'))
+          P
+
       - name: Publicér til turnering-branchen
         working-directory: turnering-data
         run: |
