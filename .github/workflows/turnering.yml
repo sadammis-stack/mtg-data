@@ -7,21 +7,7 @@ on:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - name: Sideformat
-        run: |
-          UA='mtg-data (github.com/sadammis-stack/mtg-data)'
-          curl -sS -m 60 -A "$UA" -o v.html 'https://edhtop16.com/commander/Vivi%20Ornitier?sortBy=NEW&timePeriod=THREE_MONTHS&minEventSize=30&maxStanding=16'
-          sleep 5
-          curl -sS -m 60 -A "$UA" -o d.html 'https://edhtop16.com/tournament/battle-by-the-bay-30-cedh-green-bay-wi-usa/decklist/H0mIXJ58I5M2n5mLpHeHAn03Pkr1'
-          python3 - <<'P'
-          import re
-          for f,keys in (('v.html',['Jon Helling','Load More']),('d.html',['Jon Helling','Consecrated Sphinx','Island','Lands'])):
-              s=open(f,encoding='utf-8').read()
-              print('=====',f,len(s))
-              for m in re.finditer(r'<script([^>]*)>(.{0,120})',s,re.S): print('SCRIPT',m.group(1)[:100],'|',m.group(2)[:120].replace('\n',' '))
-              for k in keys:
-                  for m in list(re.finditer(re.escape(k),s))[:4]:
-                      print('--',k,m.start()); print(s[max(0,m.start()-500):m.start()+500].replace('\n',' '))
-          P
+      - uses: actions/checkout@v5
+      - run: python3 seed_midlertidig.py
