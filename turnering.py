@@ -12,6 +12,9 @@ MAPPE/lister.json er databasen. Ud fra den skrives pr. commander:
 Læser kun de offentlige sider, én ad gangen med pause imellem. Commanderen selv står ikke i
 tabellen, så hver kolonne summer til 99. Kort med to sider står under forsidens navn.
 Bracket 1-3- og budgetturneringer tælles ikke med, og under 30 spillere kræves øverste halvdel.
+
+Hver spiller tæller én gang, med sin nyeste liste. Ældre versioner bliver i lister.json og står i
+kildefilen med "Tæller med" = nej, men de er ikke i tabellen.
 """
 import csv
 import json
@@ -36,6 +39,9 @@ DECKS = {
 }
 # Turneringer, der ikke er cEDH / højeste niveau
 IKKE_CEDH = re.compile(r"\bB\s?[1-3]\b|\bbracket\s*[1-3]\b|\bbudget\b|\bpauper\b", re.I)
+# Samme person under to navne (Hunter Pierce 3-4/44 på mtgtop8 = Hunter P 4/44 på edhtop16)
+ALIAS = {"hunter pierce": "hunter p"}
+NAESTEN_ENS = 97     # lister uden spillernavn: så mange af de 99 kort skal være ens, før det regnes som samme deck
 # Ekstra udsnit, når der er flere resultater, end der er plads til på én oversigtsside
 EKSTRA = [dict(top=4), dict(spillere=60), dict(spillere=100), dict(sort="TOP"), dict(top=4, sort="TOP")]
 
@@ -222,6 +228,65 @@ def opdater(mappe):
     eksport(mappe, db)
 
 
+# ---------------------------------------------------------------- én liste pr. spiller
+
+def navnenoegle(navn):
+    s = re.sub(r"\[+[^\[\]]*\]+", " ", navn)
+    s = "".join(ch if ch.isalnum() else " " for ch in noegle(s.replace("//", " ")))
+    s = " ".join(s.split())
+    return ALIAS.get(s, s)
+
+
+def faelles(a, b):
+    return sum(min(n, b["kort"].get(k, 0)) for k, n in a["kort"].items())
+
+
+def alder(x):
+    """Sorteringsnøgle: nyeste størst. Lister uden dato regnes som ældst, indbyrdes efter mtgtop8-id."""
+    nr = re.search(r"\d+$", x["link"]) if x["kilde"] == "mtgtop8" else None
+    return x["dato"], int(nr[0]) if nr else 0, int(re.match(r"D(\d+)", x["kolonne"])[1])
+
+
+def fravalgte(d):
+    """{kolonne: grund} for de lister, der ikke skal tælle med."""
+    L, ejer = d["lister"], {}
+
+    def rod(k):
+        while ejer.setdefault(k, k) != k:
+            k = ejer[k]
+        return k
+
+    # Spiller-id er sidste led i edhtop16-linket; fulde navne binder de gamle mtgtop8-lister på
+    ids = {}
+    for link, kol in d["set"].items():
+        ids.setdefault(kol, []).append(link.rsplit("/", 1)[1])
+    for x in L:
+        egne = [x["link"].rsplit("/", 1)[1]] if x["kilde"] == "edhtop16" else ids.get(x["kolonne"], [])
+        noegler = ["id:" + i for i in egne[:1]]
+        n = navnenoegle(x["spiller"])
+        if n and n not in ("unknown player", "ukendt") and (" " in n or not egne):
+            noegler.append("navn:" + n)
+        for k in noegler:
+            ejer[rod(k)] = rod("liste:" + x["kolonne"])
+    grupper = {}
+    for x in L:
+        grupper.setdefault(rod("liste:" + x["kolonne"]), []).append(x)
+    ud = {}
+    for g in grupper.values():
+        ny = max(g, key=alder)
+        for x in g:
+            if x is not ny:
+                ud[x["kolonne"]] = f"samme spiller, nyere liste: {ny['kolonne']}"
+    # Lister helt uden spiller: tæl ikke en næsten-kopi af en anden liste
+    navnloese = [x for x in L if not x["spiller"] and not ids.get(x["kolonne"])]
+    for x in sorted(navnloese, key=alder):
+        andre = [y for y in L if y is not x and y["kolonne"] not in ud or y["spiller"] and y is not x]
+        lig = max(andre, key=lambda y: faelles(x, y))
+        if faelles(x, lig) >= NAESTEN_ENS:
+            ud[x["kolonne"]] = f"næsten samme liste ({faelles(x, lig)}/99): {lig['kolonne']}"
+    return ud
+
+
 # ---------------------------------------------------------------- CSV
 
 def eksport(mappe, db=None):
@@ -230,20 +295,24 @@ def eksport(mappe, db=None):
         for x in L:
             assert sum(x["kort"].values()) == 99, f"{navn} {x['kolonne']}: {sum(x['kort'].values())} kort"
         assert len({x["kolonne"] for x in L}) == len(L), f"{navn}: to kolonner med samme navn"
+        nej = fravalgte(d)
+        med = [x for x in L if x["kolonne"] not in nej]
+        print(f"{navn}: {len(med)} af {len(L)} lister tæller med (én pr. spiller)")
         antal = {}
-        for x in L:
+        for x in med:
             for k in x["kort"]:
                 antal[k] = antal.get(k, 0) + 1
         with open(Path(mappe, f"{navn}_turneringsdecks.csv"), "w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f, delimiter=";", lineterminator="\n")
-            w.writerow(["Kort", "Type", "Antal decks"] + [x["kolonne"] for x in L])
+            w.writerow(["Kort", "Type", "Antal decks"] + [x["kolonne"] for x in med])
             for k in sorted(antal, key=lambda k: (-antal[k], noegle(k))):
-                w.writerow([k, d["typer"].get(k, "Øvrig"), antal[k]] + [x["kort"].get(k, 0) for x in L])
+                w.writerow([k, d["typer"].get(k, "Øvrig"), antal[k]] + [x["kort"].get(k, 0) for x in med])
         with open(Path(mappe, f"{navn}_kilder.csv"), "w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f, delimiter=";", lineterminator="\n")
-            w.writerow(["Kolonne", "Kilde", "Spiller", "Turnering", "Dato", "Placering", "Link", "Note"])
+            w.writerow(["Kolonne", "Kilde", "Spiller", "Turnering", "Dato", "Placering", "Link", "Note", "Tæller med", "Grund"])
             for x in L:
-                w.writerow([x.get(k, "") for k in ("kolonne", "kilde", "spiller", "turnering", "dato", "placering", "link", "note")])
+                w.writerow([x.get(k, "") for k in ("kolonne", "kilde", "spiller", "turnering", "dato", "placering", "link", "note")]
+                           + (["nej", nej[x["kolonne"]]] if x["kolonne"] in nej else ["ja", ""]))
 
 
 if __name__ == "__main__":

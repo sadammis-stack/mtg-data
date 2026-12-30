@@ -57,6 +57,7 @@ URL-mønster: `https://raw.githubusercontent.com/<ejer>/mtg-data/turnering/<fil>
 
 - Vivi: top 16 i turneringer med 30+ spillere. Chatterfang: top 16 i turneringer med 16+ spillere;
   under 30 spillere kræves øverste halvdel. Bracket 1-3- og budgetturneringer tælles ikke med.
+- Hver spiller tæller én gang, med sin nyeste liste. Ældre versioner står i kildefilen med `Tæller med` = nej, men ikke i tabellen.
 - Kort for kort identiske lister tælles én gang; de øvrige resultater står i `Note`.
 - Lister uden præcis 99 kort + commander springes over. Er siden lavet om, stopper jobbet uden at ændre data.
 - Filter og commandere står i `DECKS` øverst i `turnering.py`.
