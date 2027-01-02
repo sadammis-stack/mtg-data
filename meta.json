@@ -1,0 +1,19 @@
+{
+  "built_at": "2027-01-02T11:43:19Z",
+  "scryfall_updated_at": {
+    "oracle_cards": "2027-01-02T10:02:05.989+00:00",
+    "default_cards": "2027-01-02T10:06:33.618+00:00",
+    "rulings": "2027-01-02T10:00:33.590+00:00"
+  },
+  "counts": {
+    "oracle": 36121,
+    "prints": 111218,
+    "rulings": 20382
+  },
+  "files": {
+    "oracle.jsonl.gz": 5265088,
+    "prints.csv.gz": 7334447,
+    "rulings.jsonl.gz": 5506833
+  },
+  "source": "Scryfall bulk data \u2014 https://scryfall.com/docs/api/bulk-data"
+}
